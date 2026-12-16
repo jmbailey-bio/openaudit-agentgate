@@ -45,6 +45,8 @@ These checks interpret static words, paths and declarations. Dynamic references,
 
 ## Registry review
 
+[![OpenAudit AgentGate on Glama](https://glama.ai/mcp/servers/jmbailey-bio/openaudit-agentgate/badges/card.svg)](https://glama.ai/mcp/servers/jmbailey-bio/openaudit-agentgate)
+
 The optional secret field is reserved. Leave it empty. This Free server discards it and never checks a license online. A successful static review only describes the supplied inputs. Use one of the two supported configuration maps and exactly one command or URL per server. No tool accepts a path.
 
 [Source and license](https://github.com/jmbailey-bio/openaudit-agentgate) · Apache-2.0. Verify the version and working directory before connecting your client.
