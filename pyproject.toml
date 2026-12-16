@@ -1,0 +1,17 @@
+[build-system]
+requires = []
+build-backend = "build_wheel"
+backend-path = ["."]
+
+[project]
+name = "openaudit-agentgate"
+version = "1.0.0"
+description = "OpenAudit AgentGate local Free static checks"
+requires-python = ">=3.11"
+readme = "README.md"
+dependencies = []
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+
+[project.scripts]
+openaudit-agentgate = "oa_agentgate.cli:main"

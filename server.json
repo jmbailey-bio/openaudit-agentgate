@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jmbailey-bio/openaudit-agentgate",
+  "description": "Local static checks for sanitized MCP configuration and an opted-in agent workspace.",
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "openaudit-agentgate",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "--serve"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "OPENAUDIT_LICENSE_KEY",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string",
+          "description": "Optional reserved field. Leave unset for this Free scanner. No paid validation or external request."
+        }
+      ]
+    }
+  ]
+}

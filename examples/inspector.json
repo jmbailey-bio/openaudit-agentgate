@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "review": {
+      "command": "python3",
+      "args": [
+        "-IBS",
+        "-c",
+        "import sys;sys.path.insert(0,sys.argv.pop(1));from oa_agentgate.cli import main;raise SystemExit(main())",
+        "wheels/openaudit_agentgate-1.0.0-py3-none-any.whl",
+        "--serve"
+      ]
+    }
+  }
+}
