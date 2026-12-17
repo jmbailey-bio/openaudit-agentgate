@@ -1,0 +1,226 @@
+name: Register AgentGate 1.0.0 in the MCP Registry
+
+"on":
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type openaudit-agentgate@1.0.0 to confirm this release
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: official-agentgate-1-0-0
+  cancel-in-progress: false
+
+jobs:
+  register:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'jmbailey-bio/openaudit-agentgate' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.event.repository.private == false &&
+      inputs.confirm == 'openaudit-agentgate@1.0.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      id-token: write
+    steps:
+      - name: Check release, submit once and verify the public record
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -IBS - <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          import tarfile
+          import tempfile
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+          from pathlib import Path
+
+          SLUG = "jmbailey-bio/openaudit-agentgate"
+          PARENT = "16dca0b3c819400a6ef82f0a17bb14474dbf1463"
+          TAG = "642152ed2e17ec8ebd049aee8310c5a4ba2946bb"
+          PACKAGE, VERSION = "openaudit-agentgate", "1.0.0"
+          NAME = "io.github." + SLUG
+          REPO = {"source": "github", "url": "https://github.com/" + SLUG}
+          API = "https://api.github.com/repos/" + SLUG
+          REG = "https://registry.modelcontextprotocol.io/v0.1/"
+          VERSIONS = REG + "servers/" + urllib.parse.quote(NAME, safe="") + "/versions"
+          SEARCH = REG + "servers?search=" + PACKAGE
+          MISSING = {"title": "Not Found", "status": 404, "detail": "Server not found"}
+          SHA = {
+              "openaudit_agentgate-1.0.0-py3-none-any.whl": "3e916868ae9036005814cbdb1a06bd871dbc43ae0c68c6e63f5c5ea60d02b86c",
+              "openaudit_agentgate-1.0.0.tar.gz": "70b3042f6bf5102a98b852f04cfbdefe7dbceaf0a965021fe4e63eb505460554",
+          }
+
+          def require(ok, reason):
+              if not ok:
+                  raise SystemExit(reason)
+
+          class RestrictedRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, url):
+                  dst = urllib.parse.urlsplit(url)
+                  require(req.full_url.startswith("https://github.com/") and code == 302
+                          and dst.scheme == "https" and dst.netloc == "release-assets.githubusercontent.com",
+                          "Unexpected redirect")
+                  return super().redirect_request(req, fp, code, msg, headers, url)
+
+          client = urllib.request.build_opener(urllib.request.ProxyHandler({}), RestrictedRedirect())
+
+          def request(url, data=None, missing=False):
+              require(data is None or url == REG + "validate", "Unexpected destination")
+              req = urllib.request.Request(url, data, {"Accept": "application/json", "Content-Type": "application/json",
+                                                        "Cache-Control": "no-cache"})
+              try:
+                  with client.open(req, timeout=12) as res:
+                      require(res.status == 200 and not missing, "Unexpected response or prior registration")
+                      body = res.read(2_000_001)
+                      require(len(body) <= 2_000_000, "Response too large")
+                      return body
+              except urllib.error.HTTPError as error:
+                  if missing and error.code == 404 and json.loads(error.read(2048)) == MISSING:
+                      return None
+                  raise SystemExit("Unexpected HTTP " + str(error.code))
+
+          def get(url):
+              return json.loads(request(url))
+
+          def absent():
+              require(get(SEARCH + "&include_deleted=true") == {"servers": [], "metadata": {"count": 0}},
+                      "Existing or ambiguous search result")
+              request(VERSIONS + "?include_deleted=true", missing=True)
+              request(VERSIONS + "/" + VERSION, missing=True)
+
+          def check_release():
+              env = os.environ
+              require(env["GITHUB_REPOSITORY"] == SLUG and env["GITHUB_REPOSITORY_ID"] == "1499889170"
+                      and env["GITHUB_REPOSITORY_OWNER_ID"] == "365761024" and env["GITHUB_RUN_ATTEMPT"] == "1"
+                      and env["GITHUB_REF"] == "refs/heads/main" and env["GITHUB_EVENT_NAME"] == "workflow_dispatch",
+                      "Wrong repository, ref or attempt")
+              tip = get(API + "/commits/main")
+              change, = tip["files"]
+              require(tip["sha"] == env["GITHUB_SHA"] and [p["sha"] for p in tip["parents"]] == [PARENT]
+                      and change["filename"] == ".github/workflows/publish-mcp.yml" and change["status"] == "added",
+                      "Expected the reviewed one-file commit on main")
+              require(get(API + "/git/ref/tags/v1.0.0")["object"]["sha"] == TAG, "Tag changed")
+              release = get(f"https://pypi.org/pypi/{PACKAGE}/{VERSION}/json")
+              info, files = release["info"], release["urls"]
+              require(info["name"] == PACKAGE and info["version"] == VERSION and info["yanked"] is False
+                      and info["description"].splitlines().count(f"<!-- mcp-name: {NAME} -->") == 1
+                      and len(files) == 2 and all(f["yanked"] is False for f in files)
+                      and {f["filename"]: f["digests"]["sha256"] for f in files} == SHA, "PyPI release changed")
+              raw = request(f"https://raw.githubusercontent.com/{SLUG}/{PARENT}/server.json")
+              require(hashlib.sha256(raw).hexdigest() == "0a794d40c90c738dcc93773eae42ba945790ca485eb1b6488f929717fbf001b5",
+                      "Manifest changed")
+              doc = json.loads(raw)
+              doc["repository"] = REPO
+              payload = (json.dumps(doc, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode()
+              require(hashlib.sha256(payload).hexdigest() == "1ee77c8780cc13e15bfdb58db6cf6922e527ae2d47fe1a71ecaa3e86ec5583f8",
+                      "Registry input changed")
+              result = json.loads(request(REG + "validate", payload))
+              require(result.get("valid") is True and result.get("issues") == [], "Registry validation failed")
+              absent()
+              return payload
+
+          def fetch(path, url, size, digest):
+              with client.open(url, timeout=45) as res, path.open("xb") as dest:
+                  require(res.status == 200, "Asset unavailable")
+                  remaining, hasher = size, hashlib.sha256()
+                  while chunk := res.read(1 << 20):
+                      remaining -= len(chunk)
+                      require(remaining >= 0, "Oversized asset")
+                      hasher.update(chunk)
+                      dest.write(chunk)
+              require(remaining == 0 and hasher.hexdigest() == digest, "Release asset mismatch")
+
+          def verified_tools(tmp, clean):
+              archive, bundle, cosign = (tmp / n for n in ("publisher.tar.gz", "bundle.json", "cosign"))
+              base = "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.34/mcp-publisher_linux_amd64.tar.gz"
+              fetch(archive, base, 7713220, "30151c42b54148b753b35822aad96b3c408455adbd253a88a41acf94b00a8692")
+              fetch(bundle, base + ".sigstore.json", 10493, "d7d06ac451d68f59f58abba6e017a8342a80e6aee7fd1fd13a142c64f64f27a8")
+              fetch(cosign, "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64",
+                    147143814, "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6")
+              cosign.chmod(0o700)
+              subprocess.run([cosign, "verify-blob", "--bundle", bundle,
+                              "--certificate-identity", "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/v1.8.34",
+                              "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com", archive],
+                             env=clean, cwd=tmp, check=True, timeout=75)
+              with tarfile.open(archive, "r:gz") as tar:
+                  item, = [m for m in tar if m.name == "mcp-publisher"]
+                  require(item.isfile() and item.size == 20644000, "Unexpected archive")
+                  binary = tar.extractfile(item).read()
+              require(hashlib.sha256(binary).hexdigest() == "8a7f9708c83cf0d4f9531488dd54d95412623d518709e251eda19153f71f68f2",
+                      "Publisher binary mismatch")
+              publisher = tmp / "mcp-publisher"
+              publisher.write_bytes(binary)
+              publisher.chmod(0o700)
+              return publisher
+
+          def confirm_record(record, expected):
+              official = record["_meta"]["io.modelcontextprotocol.registry/official"]
+              doc = record["server"]
+              repo = doc["repository"]
+              package, = doc["packages"]
+              # The publisher omits false booleans. Accept only the documented defaults.
+              submitted, = expected["packages"]
+              canonical = dict(package)
+              require(canonical.pop("registryBaseUrl", "https://pypi.org") == "https://pypi.org", "Unexpected PyPI host")
+              single, = canonical["environmentVariables"]
+              canonical["environmentVariables"] = [{"isRequired": False, **single}]
+              require(official["status"] == "active" and official["isLatest"] is True
+                      and doc["name"] == NAME and doc["version"] == VERSION
+                      and doc["description"] == expected["description"] and not doc.get("remotes")
+                      and repo["url"] == REPO["url"] and repo["source"] == "github"
+                      and repo.get("id", "1499889170") == "1499889170"
+                      and not repo.get("subfolder") and canonical == submitted,
+                      "Unexpected registry record. Inspect manually")
+
+          def readback(payload):
+              # Only GET requests after the one publication attempt, including an ambiguous response.
+              expected = json.loads(payload)
+              for delay in (0, 5, 15, 30):
+                  time.sleep(delay)
+                  hits = get(SEARCH)
+                  if hits == {"metadata": {"count": 0}, "servers": []}:
+                      continue
+                  require(not hits["metadata"].get("nextCursor") and hits["metadata"]["count"] == 1, "Ambiguous results")
+                  hit, = hits["servers"]
+                  confirm_record(hit, expected)
+                  confirm_record(get(VERSIONS + "/" + VERSION), expected)
+                  print("Verified", NAME, VERSION, REPO["url"], SEARCH)
+                  return
+              raise SystemExit("Listing unconfirmed. Check manually before any further action")
+
+          def main():
+              payload = check_release()
+              with tempfile.TemporaryDirectory() as d:
+                  tmp = Path(d)
+                  clean = {"HOME": d, "PATH": "/usr/bin:/bin"}
+                  publisher = verified_tools(tmp, clean)
+                  target = tmp / "server.json"
+                  target.write_bytes(payload)
+                  require(get(API + "/commits/main")["sha"] == os.environ["GITHUB_SHA"], "Branch changed")
+                  absent()
+                  login = dict(clean)
+                  for k in ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL"):
+                      login[k] = os.environ[k]
+                  private = dict(cwd=tmp, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, check=True, timeout=75)
+                  subprocess.run([publisher, "login", "github-oidc"], env=login, **private)
+                  require(target.read_bytes() == payload, "Submission changed")
+                  try:
+                      subprocess.run([publisher, "publish", "--retry-timeout", "0", "server.json"], env=clean, **private)
+                  finally:
+                      readback(payload)
+
+          if __name__ == "__main__":
+              main()
+          PY
