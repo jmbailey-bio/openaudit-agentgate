@@ -43,6 +43,20 @@ The link check requires roles in at least two files. It accepts either an exact 
 
 These checks interpret static words, paths and declarations. Dynamic references, negation and examples can be ambiguous. Confirm any finding against the intended configuration before drawing conclusions about runtime access.
 
+## Pricing
+
+Free runs locally without a key. Monthly USD pricing is **$29 Pro**, **$79 Team** and **$199 Org**. The **$149 Cloud Bundle** includes both CRA Team and AgentGate Team.
+
+[Purchasing, invoices, data flow and pinned CI examples](PROCUREMENT.md)
+
+## README badge
+
+If you use this check, copy [the static SVG](badges/openaudit-agentgate.svg) into your own `badges/` folder and paste this line in your README. It shows adoption. It makes no claim about the latest result or certification and needs no badge service.
+
+~~~markdown
+[![Uses OpenAudit AgentGate](./badges/openaudit-agentgate.svg)](https://github.com/jmbailey-bio/openaudit-agentgate)
+~~~
+
 ## Registry review
 
 [![OpenAudit AgentGate on Glama](https://glama.ai/mcp/servers/jmbailey-bio/openaudit-agentgate/badges/card.svg)](https://glama.ai/mcp/servers/jmbailey-bio/openaudit-agentgate)

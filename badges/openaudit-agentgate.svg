@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="24" viewBox="0 0 192 24" role="img" aria-label="Uses OpenAudit AgentGate">
+  <title>Uses OpenAudit AgentGate</title>
+  <rect width="192" height="24" rx="5" fill="#203044"/>
+  <path fill="#393d94" d="M105 0H187q5 0 5 5v14q0 5-5 5H105Z"/>
+  <g fill="#ffffff" font-family="DejaVu Sans, Verdana, sans-serif" text-anchor="middle" font-size="12">
+    <text x="52.5" y="16.5">Uses OpenAudit</text>
+    <text x="148.5" y="16.5" font-weight="bold">AgentGate</text>
+  </g>
+</svg>
