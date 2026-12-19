@@ -2,6 +2,12 @@
 
 Read agent configuration and instruction text as data. No remote tools start. Free review blocks a High or Critical finding at confidence 0.5 or higher and retains lower-confidence examples in the summary. A clean result applies only to the supported static checks.
 
+## Reproduce the Inspector fixtures
+
+The [Inspector guide](examples/INSPECTOR.md) uses a reviewed CLI and local wheel in a disposable copy. The inert configuration passes with grade A; changing only its launch description to an unversioned package produces grade F, a FAIL gate and AG-001. No target package is fetched or launched. A successful tool call is not the same as a passing policy gate.
+
+The workspace check is incomplete without the marker; a separate marked disposable fixture returns grade A for one file. These examples illustrate supported static checks, not proof of runtime safety or cross-file reachability. Use placeholder values and disposable copies without secrets. The marker is an opt-in guard, not a security boundary.
+
 ## Try the local wheel
 
 Use an existing Python 3.11 or 3.12 on Linux or macOS. Verify the included wheel against `SHA256SUMS`. From the intended workspace, substitute the absolute path to the reviewed wheel in this command.
